@@ -41,11 +41,7 @@ h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#b9d0d4;ma
  <div class="canvas-wrap"><canvas id="world" width="768" height="576" aria-label="Top-down 2D village map"></canvas></div>
  <div class="hint">Village map preview. Resident characters are hidden for now; their avatar designs are saved in the code for a later stage.</div>
 </section>
-<aside class="side">
- <section class="side-card"><h2>World status</h2><div class="stat-grid"><div class="stat"><b>5</b><small>Residents</small></div><div class="stat"><b id="moving">3</b><small>Moving now</small></div><div class="stat"><b>18×24</b><small>Tile grid</small></div><div class="stat"><b>2D</b><small>World view</small></div></div></section>
- <section class="side-card"><h2>Residents</h2><div id="residents"></div></section>
- <section class="side-card"><h2>Map legend</h2><div class="legend"><span><i style="background:#75b879"></i>Grass</span><span><i style="background:#c6a879"></i>Path</span><span><i style="background:#397e9b"></i>Water</span><span><i style="background:#315b3c"></i>Trees</span></div><p class="note" style="margin-top:12px">This is our own placeholder map artwork. The residents currently use test movement, not AI decisions yet.</p></section>
-</aside>
+<section class="side-card"><h2>Map legend</h2><div class="legend"><span><i style="background:#75b879"></i>Grass</span><span><i style="background:#c6a879"></i>Path</span><span><i style="background:#397e9b"></i>Water</span><span><i style="background:#315b3c"></i>Trees</span></div><p class="note" style="margin-top:12px">The village is being built first. Resident avatar designs are kept in the project code for later use.</p></section>
 </main>
 <script>
 (() => {
@@ -98,7 +94,7 @@ function drawSavedAvatar(a,x,y,scale=1){
 }
 window.aiworldAvatars={presets:avatarLibrary,draw:drawSavedAvatar};
 let worldMinutes=480,last=performance.now();
-let selected='mira',worldMinutes=480,last=performance.now(),moveCount=0;
+
 function walkable(x,y){return x>=0&&y>=0&&x<W&&y<H&&map[y][x]!==WATER&&map[y][x]!==TREE&&map[y][x]!==WALL&&!blocked.has(key(x,y))}
 function findPath(sx,sy,ex,ey){
  if(!walkable(ex,ey))return [];
@@ -132,15 +128,6 @@ function drawDecor(){
  flowers.forEach(([x,y],i)=>{const px=x*TILE,py=y*TILE;ctx.fillStyle=i%2?'#f1d37a':'#f4a6bd';ctx.fillRect(px+9,py+10,4,4);ctx.fillStyle='#fff0c1';ctx.fillRect(px+13,py+13,3,3)});
  ctx.fillStyle='#d6c29b';ctx.fillRect(15*TILE,16*TILE,4*TILE,5);
  ctx.fillStyle='#9d8b6b';ctx.fillRect(15*TILE,16*TILE,4*TILE,2);
-}
-function drawAgent(a){
- const x=a.x*TILE+TILE/2,y=a.y*TILE+TILE/2;
- ctx.fillStyle='#23332c55';ctx.beginPath();ctx.ellipse(x,y+10,10,4,0,0,Math.PI*2);ctx.fill();
- ctx.fillStyle=a.color;ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#f4d6b5';ctx.beginPath();ctx.arc(x,y-4,6,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#29343b';ctx.fillRect(x-3,y-5,2,2);ctx.fillRect(x+2,y-5,2,2);
- if(a.id===selected){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,12,0,Math.PI*2);ctx.stroke()}
- ctx.fillStyle='#17312a';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(a.name,x,y-17);
 }
 function render(){
  ctx.clearRect(0,0,canvas.width,canvas.height);
