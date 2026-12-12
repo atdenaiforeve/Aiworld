@@ -133,7 +133,6 @@ function render(){
  ctx.clearRect(0,0,canvas.width,canvas.height);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++)drawTile(x,y,map[y][x]);
  drawDecor();drawBuildings();
- residents.forEach(drawAgent);
 }
 function update(dt){
  worldMinutes+=dt/1500;
