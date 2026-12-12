@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aiworld — world preview</title>
+<style>
+:root{color-scheme:dark;--bg:#101820;--panel:#182630;--line:#2d414c;--muted:#9bb0b9;--mint:#8ce0b6}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 50% 0,#213744,#101820 65%);color:#eef7f4;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px clamp(14px,4vw,36px);border-bottom:1px solid #ffffff12}
+.brand{font-weight:800;letter-spacing:.16em;font-size:18px}.brand span{color:var(--mint)}
+.pill{border:1px solid var(--line);border-radius:99px;padding:6px 10px;color:var(--muted);font-size:12px}
+main{max-width:1250px;margin:auto;padding:22px clamp(12px,3vw,28px);display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:18px}
+.world-card,.side-card{background:#14222bdc;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 18px 50px #0003}
+.world-top{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;border-bottom:1px solid var(--line);gap:12px}
+.world-top strong{font-size:14px}.world-top small{color:var(--muted)}
+.canvas-wrap{padding:12px;background:#0e191f}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:8px;background:#6eaa70;touch-action:pan-y}
+.hint{padding:10px 15px;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}
+.side{display:flex;flex-direction:column;gap:14px}
+.side-card{padding:15px}
+h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#b9d0d4;margin:0 0 12px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:#0f1b22;border:1px solid #263943;border-radius:10px;padding:10px}
+.stat b{display:block;font-size:20px}.stat small{color:var(--muted)}
+.resident{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid #ffffff10}
+.resident:last-child{border:0}.dot{width:12px;height:12px;border-radius:4px;flex:none}
+.resident b{font-size:13px}.resident small{display:block;color:var(--muted);font-size:11px}
+.note{font-size:12px;color:var(--muted);margin:0}
+.legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:11px}.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+@media(max-width:800px){main{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr}.side-card:last-child{grid-column:1/-1}}
+@media(max-width:480px){.side{grid-template-columns:1fr}.side-card:last-child{grid-column:auto}.world-top{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<header><div class="brand">AI<span>WORLD</span></div><div class="pill">EARLY WORLD PROTOTYPE · 2D TOP-DOWN</div></header>
+<main>
+<section class="world-card">
+ <div class="world-top"><div><strong>Willowbrook</strong><br><small>Small village · shared world</small></div><div class="pill" id="clock">DAY 1 · 08:00</div></div>
+ <div class="canvas-wrap"><canvas id="world" width="768" height="576" aria-label="Top-down 2D village map"></canvas></div>
+ <div class="hint">Prototype controls: tap a resident to select them. Tap a walkable tile to give the selected resident a destination.</div>
+</section>
+<aside class="side">
+ <section class="side-card"><h2>World status</h2><div class="stat-grid"><div class="stat"><b>5</b><small>Residents</small></div><div class="stat"><b id="moving">3</b><small>Moving now</small></div><div class="stat"><b>18×24</b><small>Tile grid</small></div><div class="stat"><b>2D</b><small>World view</small></div></div></section>
+ <section class="side-card"><h2>Residents</h2><div id="residents"></div></section>
+ <section class="side-card"><h2>Map legend</h2><div class="legend"><span><i style="background:#75b879"></i>Grass</span><span><i style="background:#c6a879"></i>Path</span><span><i style="background:#397e9b"></i>Water</span><span><i style="background:#315b3c"></i>Trees</span></div><p class="note" style="margin-top:12px">This is our own placeholder map artwork. The residents currently use test movement, not AI decisions yet.</p></section>
+</aside>
+</main>
+<script>
+(() => {
+const canvas=document.getElementById('world'),ctx=canvas.getContext('2d');
+const TILE=32,W=24,H=18;
+const G=0,P=1,WATER=2,TREE=3,WALL=4;
+const map=Array.from({length:H},()=>Array(W).fill(G));
+const blocked=new Set();
+const key=(x,y)=>x+','+y;
+function rect(x,y,w,h,t){for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++)if(map[yy]&&map[yy][xx]!==undefined)map[yy][xx]=t}
+function path(points){for(const [x,y] of points)map[y][x]=P}
+function building(x,y,w,h,kind){
+ rect(x,y,w,h,WALL);
+ buildings.push({x,y,w,h,kind});
+ for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++)blocked.add(key(xx,yy));
+}
+const buildings=[];
+/* Main paths */
+for(let x=1;x<23;x++){map[9][x]=P;map[10][x]=P}
+for(let y=2;y<16;y++){map[y][11]=P;map[y][12]=P}
+for(let x=3;x<9;x++)map[5][x]=P;
+for(let x=15;x<21;x++)map[5][x]=P;
+for(let y=11;y<16;y++)map[y][5]=P;
+for(let y=11;y<16;y++)map[y][18]=P;
+/* Pond and small bridge */
+rect(14,12,5,4,WATER);map[16][16]=P;map[16][17]=P;
+/* Buildings */
+building(2,2,5,3,'HOME');building(17,2,5,3,'HOME');
+building(2,12,4,4,'HOME');building(19,12,3,4,'CAFE');
+/* Tree clusters */
+[[1,1],[8,1],[9,2],[14,2],[15,1],[22,1],[1,6],[2,7],[8,7],[9,7],[14,7],[22,7],[1,15],[8,14],[9,15],[22,14],[22,16],[7,16]].forEach(([x,y])=>{map[y][x]=TREE;blocked.add(key(x,y))});
+/* Fences and flower patches */
+const flowers=[[7,3],[8,3],[15,3],[16,3],[7,13],[8,13],[17,13],[17,14],[10,14],[10,15]];
+const residents=[
+{id:'mira',name:'Mira',color:'#f2a36f',x:9,y:9,tx:9,ty:9,dir:0},
+{id:'leo',name:'Leo',color:'#8dc6f2',x:13,y:9,tx:13,ty:9,dir:0},
+{id:'ivy',name:'Ivy',color:'#d7a6ed',x:10,y:11,tx:10,ty:11,dir:0},
+{id:'noah',name:'Noah',color:'#f1d36e',x:14,y:10,tx:14,ty:10,dir:0},
+{id:'sora',name:'Sora',color:'#91d7aa',x:12,y:12,tx:12,ty:12,dir:0}
+];
+let selected='mira',worldMinutes=480,last=performance.now(),moveCount=0;
+function walkable(x,y){return x>=0&&y>=0&&x<W&&y<H&&map[y][x]!==WATER&&map[y][x]!==TREE&&map[y][x]!==WALL&&!blocked.has(key(x,y))}
+function findPath(sx,sy,ex,ey){
+ if(!walkable(ex,ey))return [];
+ const q=[[sx,sy]],came=new Map([[key(sx,sy),null]]);
+ const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+ while(q.length){const [x,y]=q.shift();if(x===ex&&y===ey)break;
+ for(const [dx,dy] of dirs){const nx=x+dx,ny=y+dy,k=key(nx,ny);if(walkable(nx,ny)&&!came.has(k)){came.set(k,key(x,y));q.push([nx,ny])}}}
+ if(!came.has(key(ex,ey)))return [];
+ const out=[];let cur=key(ex,ey);while(cur&&cur!==key(sx,sy)){const [x,y]=cur.split(',').map(Number);out.unshift({x,y});cur=came.get(cur)}return out;
+}
+function destination(a,x,y){const sx=Math.round(a.x),sy=Math.round(a.y);const p=findPath(sx,sy,x,y);if(p.length){a.path=p;a.target=p[0];a.wait=0}}
+function randomDestination(a){for(let i=0;i<40;i++){const x=2+Math.floor(Math.random()*(W-4)),y=1+Math.floor(Math.random()*(H-2));if(walkable(x,y)&&Math.abs(x-a.x)+Math.abs(y-a.y)>4){destination(a,x,y);return}}}
+function drawTile(x,y,t){
+ const px=x*TILE,py=y*TILE;
+ if(t===G){ctx.fillStyle='#75b879';ctx.fillRect(px,py,TILE,TILE);ctx.fillStyle='#6aa96f';if((x*13+y*7)%5===0)ctx.fillRect(px+7,py+9,2,2);if((x*3+y*11)%7===0)ctx.fillRect(px+23,py+22,2,2)}
+ if(t===P){ctx.fillStyle='#c6a879';ctx.fillRect(px,py,TILE,TILE);ctx.fillStyle='#b8986d';ctx.fillRect(px+5,py+8,3,2);ctx.fillRect(px+21,py+23,4,2)}
+ if(t===WATER){ctx.fillStyle='#397e9b';ctx.fillRect(px,py,TILE,TILE);ctx.fillStyle='#66a9bd';ctx.fillRect(px+5,py+8,12,2);ctx.fillRect(px+18,py+23,9,2)}
+ if(t===TREE){ctx.fillStyle='#75b879';ctx.fillRect(px,py,TILE,TILE);ctx.fillStyle='#315b3c';ctx.beginPath();ctx.arc(px+16,py+13,13,0,Math.PI*2);ctx.fill();ctx.fillStyle='#477e4b';ctx.beginPath();ctx.arc(px+12,py+10,7,0,Math.PI*2);ctx.fill();ctx.fillStyle='#755337';ctx.fillRect(px+13,py+19,6,10)}
+ if(t===WALL){ctx.fillStyle='#8a8b76';ctx.fillRect(px,py,TILE,TILE)}
+}
+function drawBuildings(){
+ for(const b of buildings){const x=b.x*TILE,y=b.y*TILE,w=b.w*TILE,h=b.h*TILE;
+ ctx.fillStyle='#e0c89b';ctx.fillRect(x+2,y+10,w-4,h-10);
+ ctx.fillStyle=b.kind==='CAFE'?'#9b6250':'#a85f50';ctx.beginPath();ctx.moveTo(x-5,y+12);ctx.lineTo(x+w/2,y-9);ctx.lineTo(x+w+5,y+12);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#f1dcae';ctx.fillRect(x+w/2-10,y+h-26,20,26);
+ ctx.fillStyle='#8cc5d1';ctx.fillRect(x+12,y+22,13,12);ctx.fillRect(x+w-25,y+22,13,12);
+ ctx.fillStyle='#f5e6c4';ctx.font='bold 9px system-ui';ctx.textAlign='center';ctx.fillText(b.kind==='CAFE'?'CAFE':'HOME',x+w/2,y+18);
+ }
+}
+function drawDecor(){
+ flowers.forEach(([x,y],i)=>{const px=x*TILE,py=y*TILE;ctx.fillStyle=i%2?'#f1d37a':'#f4a6bd';ctx.fillRect(px+9,py+10,4,4);ctx.fillStyle='#fff0c1';ctx.fillRect(px+13,py+13,3,3)});
+ ctx.fillStyle='#d6c29b';ctx.fillRect(15*TILE,16*TILE,4*TILE,5);
+ ctx.fillStyle='#9d8b6b';ctx.fillRect(15*TILE,16*TILE,4*TILE,2);
+}
+function drawAgent(a){
+ const x=a.x*TILE+TILE/2,y=a.y*TILE+TILE/2;
+ ctx.fillStyle='#23332c55';ctx.beginPath();ctx.ellipse(x,y+10,10,4,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=a.color;ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#f4d6b5';ctx.beginPath();ctx.arc(x,y-4,6,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#29343b';ctx.fillRect(x-3,y-5,2,2);ctx.fillRect(x+2,y-5,2,2);
+ if(a.id===selected){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,12,0,Math.PI*2);ctx.stroke()}
+ ctx.fillStyle='#17312a';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(a.name,x,y-17);
+}
+function render(){
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++)drawTile(x,y,map[y][x]);
+ drawDecor();drawBuildings();
+ residents.forEach(drawAgent);
+}
+function update(dt){
+ moveCount=0;
+ residents.forEach(a=>{
+  if(a.path&&a.path.length){
+   moveCount++;const t=a.target;if(!t)return;
+   const dx=t.x-a.x,dy=t.y-a.y,d=Math.hypot(dx,dy),step=dt*0.0032;
+   if(d<=step){a.x=t.x;a.y=t.y;a.path.shift();a.target=a.path[0]||null;if(!a.target){a.path=null;a.wait=1000+Math.random()*2600}}
+   else{a.x+=dx/d*step;a.y+=dy/d*step}
+  }else{a.wait=(a.wait||0)-dt;if(a.wait<=0)randomDestination(a)}
+ });
+ document.getElementById('moving').textContent=String(moveCount);
+ worldMinutes+=dt/1500;
+ const total=Math.floor(worldMinutes)%1440,hh=String(Math.floor(total/60)).padStart(2,'0'),mm=String(Math.floor(total%60)).padStart(2,'0');
+ document.getElementById('clock').textContent='DAY '+(Math.floor(worldMinutes/1440)+1)+' · '+hh+':'+mm;
+}
+function frame(now){const dt=Math.min(50,now-last);last=now;update(dt);render();requestAnimationFrame(frame)}
+function renderResidents(){
+ document.getElementById('residents').innerHTML=residents.map(a=>'<div class="resident"><span class="dot" style="background:'+a.color+'"></span><div><b>'+a.name+'</b><small>'+(a.id===selected?'Selected resident':'Village resident')+'</small></div></div>').join('');
+}
+function tileFromEvent(e){const r=canvas.getBoundingClientRect();return {x:Math.floor((e.clientX-r.left)*canvas.width/r.width/TILE),y:Math.floor((e.clientY-r.top)*canvas.height/r.height/TILE)}}
+canvas.addEventListener('click',e=>{
+ const p=tileFromEvent(e);
+ const hit=residents.find(a=>Math.hypot((a.x*TILE+16)-p.x*TILE-16,(a.y*TILE+16)-p.y*TILE-16)<13);
+ if(hit){selected=hit.id;renderResidents();return}
+ const a=residents.find(r=>r.id===selected);destination(a,p.x,p.y);
+});
+window.aiworldMap={getResidents:()=>residents.map(a=>({id:a.id,name:a.name,x:a.x,y:a.y})),setDestination:(id,x,y)=>{const a=residents.find(r=>r.id===id);if(a)destination(a,x,y)},getMap:()=>map.map(row=>row.slice()),isWalkable:walkable};
+renderResidents();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
